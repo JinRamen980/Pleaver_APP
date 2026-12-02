@@ -45,4 +45,11 @@ module.exports = defineConfig([
       ],
     },
   },
+  {
+    // 하네스 CLI 스크립트는 결과를 표준 출력으로 내보내야 한다
+    files: ['.claude/**/*.mjs'],
+    rules: {
+      'no-console': 'off',
+    },
+  },
 ]);
