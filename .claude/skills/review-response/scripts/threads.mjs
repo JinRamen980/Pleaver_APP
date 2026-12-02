@@ -20,11 +20,14 @@ const fail = (msg) => {
 };
 if (!cmd || !pr) fail('사용법: node threads.mjs <list|applied|declined|answer> <PR번호> ...');
 
-const [owner, name] = gh('repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner').split('/');
+const [owner, name] = gh('repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner').split(
+  '/',
+);
 
 function graphql(query, vars) {
   const args = ['api', 'graphql', '-f', `query=${query}`];
-  for (const [k, v] of Object.entries(vars)) args.push(typeof v === 'number' ? '-F' : '-f', `${k}=${v}`);
+  for (const [k, v] of Object.entries(vars))
+    args.push(typeof v === 'number' ? '-F' : '-f', `${k}=${v}`);
   return JSON.parse(gh(...args));
 }
 
@@ -46,12 +49,22 @@ function findThread(threadId) {
 
 function reply(thread, body) {
   const firstCommentId = thread.comments.nodes[0].databaseId;
-  return gh('api', '--method', 'POST', `repos/${owner}/${name}/pulls/${pr}/comments/${firstCommentId}/replies`,
-    '-f', `body=${body}`, '--jq', '.html_url');
+  return gh(
+    'api',
+    '--method',
+    'POST',
+    `repos/${owner}/${name}/pulls/${pr}/comments/${firstCommentId}/replies`,
+    '-f',
+    `body=${body}`,
+    '--jq',
+    '.html_url',
+  );
 }
 
 function resolve(threadId) {
-  graphql('mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', { id: threadId });
+  graphql('mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}', {
+    id: threadId,
+  });
 }
 
 const readText = (file) => {
@@ -69,14 +82,19 @@ switch (cmd) {
         threadId: t.id,
         path: t.path,
         line: t.line,
-        comments: t.comments.nodes.map((c) => ({ author: c.author?.login, body: c.body, url: c.url })),
+        comments: t.comments.nodes.map((c) => ({
+          author: c.author?.login,
+          body: c.body,
+          url: c.url,
+        })),
       }));
     console.log(JSON.stringify(open, null, 2));
     break;
   }
   case 'applied': {
     const [threadId, sha, summaryFile] = rest;
-    if (!threadId || !sha || !summaryFile) fail('applied <PR번호> <threadId> <커밋해시> <요약파일>');
+    if (!threadId || !sha || !summaryFile)
+      fail('applied <PR번호> <threadId> <커밋해시> <요약파일>');
     const { headRefName, thread } = findThread(threadId);
     run('git', ['fetch', '-q', 'origin', headRefName]);
     let fullSha;

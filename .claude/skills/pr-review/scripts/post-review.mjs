@@ -21,19 +21,29 @@ const fail = (msg) => {
 
 const review = JSON.parse(readFileSync(reviewFile, 'utf8'));
 const PREFIX = /^\[(필수|제안|질문|칭찬)\] /;
-const SUMMARY_SECTIONS = ['## 📝 리뷰 요약', '## 🔧 필수 반영', '## 💡 제안', '## ❓ 질문', '## 👍 좋았던 점'];
+const SUMMARY_SECTIONS = [
+  '## 📝 리뷰 요약',
+  '## 🔧 필수 반영',
+  '## 💡 제안',
+  '## ❓ 질문',
+  '## 👍 좋았던 점',
+];
 
-if (!['COMMENT', 'REQUEST_CHANGES', 'APPROVE'].includes(review.event)) fail('event는 COMMENT / REQUEST_CHANGES / APPROVE 중 하나');
-for (const s of SUMMARY_SECTIONS) if (!review.body?.includes(s)) fail(`리뷰 요약 템플릿 섹션이 빠졌습니다: ${s}`);
+if (!['COMMENT', 'REQUEST_CHANGES', 'APPROVE'].includes(review.event))
+  fail('event는 COMMENT / REQUEST_CHANGES / APPROVE 중 하나');
+for (const s of SUMMARY_SECTIONS)
+  if (!review.body?.includes(s)) fail(`리뷰 요약 템플릿 섹션이 빠졌습니다: ${s}`);
 
 const comments = review.comments ?? [];
 comments.forEach((c, i) => {
   if (!c.path || !Number.isInteger(c.line)) fail(`comments[${i}]에 path와 line(정수)이 필요합니다`);
-  if (!PREFIX.test(c.body ?? '')) fail(`comments[${i}] 본문은 [필수]/[제안]/[질문]/[칭찬] 머리말로 시작해야 합니다`);
+  if (!PREFIX.test(c.body ?? ''))
+    fail(`comments[${i}] 본문은 [필수]/[제안]/[질문]/[칭찬] 머리말로 시작해야 합니다`);
 });
 
 const hasRequired = comments.some((c) => c.body.startsWith('[필수]'));
-if (review.event === 'APPROVE' && hasRequired) fail('[필수] 코멘트가 있으면 APPROVE 할 수 없습니다 (REQUEST_CHANGES 사용)');
+if (review.event === 'APPROVE' && hasRequired)
+  fail('[필수] 코멘트가 있으면 APPROVE 할 수 없습니다 (REQUEST_CHANGES 사용)');
 
 const repo = gh('repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner');
 const me = gh('api', 'user', '--jq', '.login');
@@ -61,5 +71,14 @@ const payload = {
 const dir = mkdtempSync(join(tmpdir(), 'review-'));
 const payloadFile = join(dir, 'payload.json');
 writeFileSync(payloadFile, JSON.stringify(payload));
-const url = gh('api', '--method', 'POST', `repos/${repo}/pulls/${prNumber}/reviews`, '--input', payloadFile, '--jq', '.html_url');
+const url = gh(
+  'api',
+  '--method',
+  'POST',
+  `repos/${repo}/pulls/${prNumber}/reviews`,
+  '--input',
+  payloadFile,
+  '--jq',
+  '.html_url',
+);
 console.log(url);
