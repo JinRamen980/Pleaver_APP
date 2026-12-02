@@ -49,7 +49,7 @@ description: PR을 PR 템플릿에 맞춰 "[타입] 제목"(예: [feat] 로그�
 > UI 변경이 있으면 첨부. 없으면 "없음"
 ```
 
-`closes #번호`가 있어야 머지 시 이슈가 자동으로 닫히고, PR 규칙 검사(`pr-rules.yml`)도 통과한다.
+`closes #번호`가 있어야 PR 규칙 검사(`pr-rules.yml`)를 통과하고 머지 시 이슈가 닫힌다. GitHub 기본 기능은 기본 브랜치(main)로 머지될 때만 이슈를 닫으므로, `develop` 머지는 `close-linked-issues.yml` 워크플로우가 대신 닫는다. 그래서 PR 화면 오른쪽 "Development"에 이슈가 표시되지 않아도 정상이다.
 
 ## 생성
 
