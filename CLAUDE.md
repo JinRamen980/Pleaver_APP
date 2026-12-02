@@ -1,13 +1,20 @@
 @AGENTS.md
 
-## 하네스: 보글보글 앱 개발 워크플로우
+## Language
 
-**목표:** 이슈 → 브랜치 → 컨벤션대로 구현·작은 단위 커밋 → PR(템플릿·담당자·리뷰어·라벨) → 코드리뷰 → 리뷰 반영(해시 답글·resolve)을 팀 규칙대로 일관되게 수행한다.
+- Reply to the user in **Korean**.
+- Everything posted to GitHub or git is written in **Korean**: issues, PR titles/bodies, review comments, review replies, PR comments, commit messages.
+- Harness files under `.claude/` (skills, agents, scripts) are written in English. Korean templates inside them are output formats — keep them in Korean.
 
-**트리거:** 이 저장소에서 코드를 바꾸는 작업(기능 구현, 버그 수정, 리팩터링, 설정 변경), 이슈·PR 생성, 코드리뷰, 리뷰 반영 요청 시 `pleaver-workflow` 스킬을 사용하라. 작업 전에는 반드시 이슈가 있어야 한다. 단순 질문은 직접 응답 가능.
+## Harness: Bogeulbogeul app development workflow
 
-**변경 이력:**
+**Goal:** Run issue → branch → convention-compliant implementation in small commits → PR (template, assignee, reviewer, labels) → code review → review response (reply with commit hash, resolve) consistently by the team's rules.
 
-| 날짜       | 변경 내용 | 대상 | 사유 |
-| ---------- | --------- | ---- | ---- |
-| 2026-12-02 | 초기 구성 | 전체 | -    |
+**Trigger:** Use the `pleaver-workflow` skill for any request that changes code in this repo (feature, bug fix, refactor, config change), creates issues/PRs, reviews code, or responds to reviews. An issue must exist before any work starts. Simple questions can be answered directly.
+
+**Change log:**
+
+| Date       | Change                                            | Target                             | Reason       |
+| ---------- | ------------------------------------------------- | ---------------------------------- | ------------ |
+| 2026-12-02 | Initial setup                                     | All                                | -            |
+| 2026-12-02 | Harness rewritten in English, language rule added | CLAUDE.md, skills, agents, scripts | User request |
