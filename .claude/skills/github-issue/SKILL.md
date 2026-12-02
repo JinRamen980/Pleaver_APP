@@ -1,22 +1,26 @@
 ---
 name: github-issue
-description: GitHub 이슈를 이슈 템플릿(feat/fix/작업)에 맞춰 "[타입] 제목" 형식, 담당자·라벨 필수로 생성한다. 작업(기능 구현, 버그 수정, 리팩터링, 설정 변경 등)을 시작하기 전에는 이슈가 먼저 있어야 하므로, 코드 작업 요청을 받았는데 연결된 이슈가 없으면 반드시 이 스킬로 먼저 이슈를 만들 것. "이슈 만들어줘", "이슈 등록", "버그 제보", "할 일 등록", 이슈 수정·닫기 요청에도 사용.
+description: Create GitHub issues from the issue templates (feat / fix / task) with a "[type] title" format and mandatory assignee and label. Work (feature, bug fix, refactor, config change) must start from an issue, so whenever you get a code-change request without a linked issue, ALWAYS create one with this skill first. Also use for "create an issue", "file a bug", "register a task" (Korean: "이슈 만들어줘", "이슈 등록", "버그 제보"), and for editing or closing issues.
 ---
 
-# 이슈 생성
+# Creating issues
 
-## 왜 작업 전에 이슈부터
+## Language
 
-이슈가 작업의 단위이자 기록이다. 브랜치 이름(`feature/12-...`), PR의 `closes #12`, 리뷰 논의가 모두 이슈 번호로 이어지므로, 이슈 없이 시작하면 나중에 추적이 끊긴다. 그래서 코드를 건드리기 전에 이슈를 만든다.
+Issue titles and bodies are written in **Korean**, using the Korean templates below as-is.
 
-## 시작 전 확인
+## Why the issue comes first
 
-1. 이미 관련 이슈가 있는지 본다: `gh issue list --state open --search "<키워드>"`. 있으면 새로 만들지 않고 그 번호를 쓴다.
-2. 작업이 너무 크면(PR 400줄 초과 예상) 이슈를 나눈다.
+The issue is the unit and record of work. Branch names (`feature/12-...`), the PR's `closes #12`, and review discussion all link through the issue number — starting without one breaks traceability. So create the issue before touching code.
 
-## 템플릿
+## Before creating
 
-저장소의 `.github/ISSUE_TEMPLATE/`를 따른다. 타입별로 본문 형식이 다르다.
+1. Check for an existing issue: `gh issue list --state open --search "<keyword>"`. If one exists, use that number instead of creating a new one.
+2. If the work is too large (PR expected over 400 lines), split it into several issues.
+
+## Templates
+
+Follow `.github/ISSUE_TEMPLATE/`. The body format depends on the type.
 
 **feat / design / refactor / test / docs / chore**
 
@@ -35,23 +39,23 @@ description: GitHub 이슈를 이슈 템플릿(feat/fix/작업)에 맞춰 "[타�
 > 기능명세서 ID(FN-00), API명세서 ID(API-00), Figma 링크 등. 없으면 "없음"
 ```
 
-**fix** — 위 대신 아래 섹션을 쓴다: `## 📌 개요`, `## 🔁 재현 방법`, `## 🎯 기대 결과`, `## 💥 실제 결과`, `## 📱 환경`, `## 📸 스크린샷/영상(선택)`. 모르는 칸은 지우지 말고 "확인 필요"로 둔다.
+**fix** — use these sections instead: `## 📌 개요`, `## 🔁 재현 방법`, `## 🎯 기대 결과`, `## 💥 실제 결과`, `## 📱 환경`, `## 📸 스크린샷/영상(선택)`. Don't delete unknown sections; write "확인 필요".
 
-placeholder(`> 개요를 작성해 주세요.` 같은 안내문)는 실제 내용으로 바꾼다.
+Replace placeholder text (e.g. `> 개요를 작성해 주세요.`) with real content.
 
-## 생성
+## Create
 
-본문을 임시 파일에 쓰고 스크립트로 생성한다. 스크립트가 제목 `[타입] 제목`, 담당자 `@me`, 타입 라벨을 자동으로 붙이고 형식을 검사한다.
+Write the body to a temp file and create via the script. It adds the `[type] title` prefix, assignee `@me`, and the type label, and validates the format.
 
 ```bash
-bash .claude/skills/github-issue/scripts/create-issue.sh feat "axios 인스턴스 설정" <본문파일>
-# 추가 라벨이 필요하면 뒤에 이어서: ... <본문파일> design
+bash .claude/skills/github-issue/scripts/create-issue.sh feat "axios 인스턴스 설정" <body-file>
+# extra labels go after the body file: ... <body-file> design
 ```
 
-- 제목은 "무엇을 하는지" 명사형으로: `[feat] 정기 후원 신청 기능 구현`, `[fix] 채팅 스크롤 위치 오류`
-- 출력된 이슈 URL과 번호를 사용자에게 알리고, 브랜치 이름에 번호를 쓴다 (`git-commit` 스킬 참고).
+- Titles describe what will be done: `[feat] 정기 후원 신청 기능 구현`, `[fix] 채팅 스크롤 위치 오류`
+- Tell the user the issue URL and number (in Korean), and use the number in the branch name (see `git-commit`).
 
-## 진행 중
+## While working
 
-- 작업 내용 체크리스트는 PR이 머지되면 이슈와 함께 닫힌다(`closes #번호`). 중간에 범위가 바뀌면 `gh issue edit <번호> --body-file <파일>`로 갱신한다.
-- 이슈에 코멘트를 달 때도 맥락 없이 한 줄만 쓰지 말고 무엇이 바뀌었는지 적는다.
+- The checklist closes with the issue when the PR merges (`closes #number`). If scope changes, update it with `gh issue edit <number> --body-file <file>`.
+- Issue comments must say what changed, not just one context-free line.
