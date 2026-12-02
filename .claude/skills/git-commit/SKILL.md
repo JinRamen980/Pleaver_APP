@@ -1,74 +1,78 @@
 ---
 name: git-commit
-description: 이 저장소의 커밋 규칙 — 변경을 작은 논리 단위로 쪼개 "타입: 무엇을 했는지"(예: feat: axios 설정) 형식으로 커밋하고, 브랜치를 컨벤션대로 만든다. 커밋해줘, 커밋 나눠줘, 브랜치 만들어줘, 작업 저장, push 등 git 커밋·브랜치 작업을 할 때 반드시 이 스킬을 사용할 것. 리뷰 반영 커밋, 커밋 메시지 수정·재작성 때도 사용.
+description: Commit rules for this repo — split changes into small logical units and commit as "type: what was done" in Korean (e.g. "feat: axios 설정"), and name branches by convention. ALWAYS use this skill for any git commit or branch work: "commit this", "split the commits", "create a branch", "save the work", push (Korean: "커밋해줘", "브랜치 만들어줘"). Also use for review-response commits and rewording commit messages.
 ---
 
-# 커밋 규칙
+# Commit rules
 
-## 왜 작게 쪼개나
+## Language
 
-리뷰어가 커밋 단위로 변경 의도를 따라갈 수 있고, 리뷰 답글에서 "이 커밋에서 반영했다"고 해시로 정확히 가리킬 수 있으며, 문제가 생기면 그 커밋만 되돌릴 수 있다. 그래서 **한 커밋 = 한 가지 변경**이다.
+Commit messages are written in **Korean**. Branch names are English kebab-case.
 
-## 메시지 형식
+## Why small commits
+
+Reviewers can follow intent commit by commit, review replies can point to the exact commit by hash, and a single commit can be reverted if something breaks. So: **one commit = one change**.
+
+## Message format
 
 ```txt
-타입: 무엇을 했는지 (한국어, 20자 안팎)
+type: 무엇을 했는지 (Korean, about 20 characters)
 
-(선택) 왜 했는지, 참고 사항
+(optional) why, notes — in Korean
 ```
 
-| 타입       | 의미                     |
-| ---------- | ------------------------ |
-| `feat`     | 새 기능                  |
-| `fix`      | 버그 수정                |
-| `design`   | UI·스타일 변경           |
-| `refactor` | 동작 변화 없는 코드 개선 |
-| `test`     | 테스트 추가·수정         |
-| `docs`     | 문서                     |
-| `chore`    | 설정, 패키지, 빌드       |
+| Type       | Meaning                                  |
+| ---------- | ---------------------------------------- |
+| `feat`     | new feature                              |
+| `fix`      | bug fix                                  |
+| `design`   | UI/style change                          |
+| `refactor` | code improvement without behavior change |
+| `test`     | add/update tests                         |
+| `docs`     | documentation                            |
+| `chore`    | config, packages, build                  |
 
-`.husky/commit-msg` 훅이 첫 줄 형식을 검사한다. 통과하지 못하면 커밋이 거부되니 메시지를 고쳐서 다시 커밋한다 (`--no-verify`로 우회하지 않는다).
+The `.husky/commit-msg` hook checks the first line. If it rejects the commit, fix the message and commit again (never bypass with `--no-verify`).
 
-좋은 예: `feat: axios 인스턴스 설정`, `feat: 토큰 재발급 인터셉터 추가`, `design: 공고 카드 여백 수정`, `fix: 채팅 스크롤 위치 오류 수정`
-나쁜 예: `feat: 로그인 기능` (너무 큼 — 화면·API·스토어를 쪼갠다), `수정`, `fix: 여러가지 수정`
+Good: `feat: axios 인스턴스 설정`, `feat: 토큰 재발급 인터셉터 추가`, `design: 공고 카드 여백 수정`, `fix: 채팅 스크롤 위치 오류 수정`
+Bad: `feat: 로그인 기능` (too big — split screen, API, store), `수정`, `fix: 여러가지 수정`, English messages
 
-## 쪼개는 기준
+## How to split
 
-기능 하나를 구현할 때 보통 다음 단위로 나눈다. 각 커밋은 그 시점에 타입 검사가 깨지지 않게 아래 레이어부터 쌓는다.
+A feature is usually split into these units. Build from the lower layers up so typecheck passes at every commit.
 
-1. `chore:` 패키지 설치·설정 (예: `chore: react-native-iap 설치`)
-2. `feat:` shared 코드 (예: `feat: 날짜 포맷 유틸 추가`)
-3. `feat:` entity — 타입·API·쿼리 키 (예: `feat: 보호소 조회 API 추가`)
-4. `feat:` feature — mutation·동작 (예: `feat: 정기 후원 신청 기능 추가`)
-5. `feat:`/`design:` widget·page UI (예: `feat: 보호소 상세 화면 추가`)
-6. `feat:` 라우트 연결, i18n 문구 (예: `feat: 보호소 상세 라우트 연결`)
+1. `chore:` package install/config (e.g. `chore: react-native-iap 설치`)
+2. `feat:` shared code (e.g. `feat: 날짜 포맷 유틸 추가`)
+3. `feat:` entity — types, API, query keys (e.g. `feat: 보호소 조회 API 추가`)
+4. `feat:` feature — mutations/actions (e.g. `feat: 정기 후원 신청 기능 추가`)
+5. `feat:`/`design:` widget/page UI (e.g. `feat: 보호소 상세 화면 추가`)
+6. `feat:` route wiring, i18n strings (e.g. `feat: 보호소 상세 라우트 연결`)
 
-판단이 애매하면 "이 커밋 메시지 한 줄로 변경 전체가 설명되는가?"를 묻는다. "~하고 ~함"이 되면 둘로 나눈다.
+When unsure, ask: "Does this one-line message describe the whole change?" If it reads "did X and Y", split it in two.
 
-## 절차
+## Procedure
 
-1. `git status`, `git diff`로 변경 전체를 본다.
-2. 논리 단위별로 파일을 지정해 스테이징한다: `git add <파일...>` (`git add -A`·`git add .`는 단위 구분이 무너지므로 쓰지 않는다. 대화형 `git add -p`는 이 환경에서 동작하지 않는다.)
-3. 한 파일에 서로 다른 변경이 섞였다면, 처음부터 변경 하나를 끝낼 때마다 커밋하는 방식으로 작업한다 — 다 만들어 놓고 나중에 쪼개기보다 쉽다.
-4. 커밋 후 `git log --oneline`으로 확인한다.
-5. 커밋 전 lint-staged가 ESLint·Prettier를 돌린다. 실패하면 원인을 고치고 다시 커밋한다.
-6. Claude가 만든 커밋이면 본문 끝에 세션이 지정한 `Co-Authored-By:` 줄을 붙인다.
+1. Review everything with `git status` and `git diff`.
+2. Stage per logical unit by path: `git add <files...>`. Don't use `git add -A` / `git add .` (it blurs units). Interactive `git add -p` does not work in this environment.
+3. If one file would mix different changes, work so that you commit after finishing each change — easier than splitting afterwards.
+4. Verify with `git log --oneline`.
+5. lint-staged runs ESLint and Prettier before each commit. If it fails, fix the cause and commit again.
+6. For commits made by Claude, append the session's `Co-Authored-By:` line to the body.
 
-## 브랜치
+## Branches
 
-`develop`에서 분기하고, 이슈 번호를 넣는다 (기능명세서 ID가 있으면 그것을 우선).
+Branch from `develop` and include the issue number (prefer the feature-spec ID if there is one).
 
-| 브랜치                | 용도                                | 예                                                     |
-| --------------------- | ----------------------------------- | ------------------------------------------------------ |
-| `feature/{ID}-{설명}` | 기능                                | `feature/FN-14-message-send`, `feature/12-axios-setup` |
-| `fix/{ID}-{설명}`     | 버그                                | `fix/23-chat-scroll`                                   |
-| `refactor/{설명}`     | 리팩터링                            | `refactor/api-client`                                  |
-| `chore/{설명}`        | 설정·의존성                         | `chore/harness-setup`                                  |
-| `hotfix/{설명}`       | 배포 후 긴급 수정 (`main`에서 분기) | `hotfix/login-crash`                                   |
+| Branch                | Purpose                                      | Example                                                |
+| --------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| `feature/{ID}-{desc}` | feature                                      | `feature/FN-14-message-send`, `feature/12-axios-setup` |
+| `fix/{ID}-{desc}`     | bug                                          | `fix/23-chat-scroll`                                   |
+| `refactor/{desc}`     | refactor                                     | `refactor/api-client`                                  |
+| `chore/{desc}`        | config/deps                                  | `chore/harness-setup`                                  |
+| `hotfix/{desc}`       | urgent post-release fix (branch from `main`) | `hotfix/login-crash`                                   |
 
 ```bash
 git checkout develop && git pull origin develop
 git checkout -b feature/12-axios-setup
 ```
 
-`{설명}`은 영어 kebab-case. 작업 시작 전 이슈가 있어야 한다 — 없으면 `github-issue` 스킬로 먼저 만든다.
+An issue must exist before starting — if there isn't one, create it first with the `github-issue` skill.
