@@ -23,7 +23,13 @@
       "bundler": "metro",
       "output": "static"
     },
-    "plugins": ["expo-router", "expo-status-bar", "expo-secure-store", "expo-localization"],
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-localization",
+      "expo-sqlite"
+    ],
     "scheme": "pleaver"
   }
 }

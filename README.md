@@ -23,12 +23,15 @@
 ```bash
 npm install
 cp .env.example .env
-
-# Dev Client 빌드 (네이티브 모듈 사용으로 Expo Go 불가)
-npm run android   # 또는 npm run ios (macOS)
-# 이후 개발 서버만 실행할 때
-npm start
+npm start   # Expo Go로 실행 (QR 코드 스캔)
 ```
+
+> 실제 기기에서 로컬 서버에 붙으려면 `.env`의 `EXPO_PUBLIC_API_URL`을 PC의 IP로 바꿔주세요.
+
+### Expo Go vs Dev Client
+
+- 지금은 **Expo Go**로 개발합니다. Expo Go에 없는 MMKV는 Expo Go에서만 `expo-sqlite/kv-store`로 자동 대체됩니다 (`src/shared/lib/storage.ts`).
+- 인앱결제·라이브 송출처럼 Expo Go에 없는 네이티브 모듈을 추가하면 **Dev Client**로 전환합니다: `npm run build:android` 로 한 번 빌드한 뒤 `npm run start:dev-client`.
 
 ## 스크립트
 
