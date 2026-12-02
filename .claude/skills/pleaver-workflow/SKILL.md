@@ -1,108 +1,116 @@
 ---
 name: pleaver-workflow
-description: 보글보글(Pleaver) 앱 개발 작업의 전체 흐름 오케스트레이터 — 이슈 생성 → develop에서 브랜치 → 컨벤션대로 구현·작은 단위 커밋 → 검사 → PR 생성(템플릿·담당자·리뷰어·라벨) → 코드리뷰 → 리뷰 반영(해시 답글·resolve)까지. 이 저장소에서 기능 구현, 화면 만들기, API 연동, 버그 수정, 리팩터링, 설정 변경 등 코드를 바꾸는 요청을 받으면 반드시 이 스킬로 시작할 것. "~ 구현해줘", "~ 만들어줘", "~ 고쳐줘", "작업 이어서", "다시 실행", "리뷰 반영", "PR 올려줘", "남은 거 마무리", "이전 작업 수정·보완" 같은 후속 요청도 포함. 코드와 무관한 단순 질문은 직접 답한다.
+description: Orchestrator for all development work on the Bogeulbogeul (Pleaver) app — issue → branch from develop → implement by convention in small commits → checks → PR (template, assignee, reviewer, labels) → code review → review response (reply with commit hash, resolve). ALWAYS start here when asked to change code in this repo: implement a feature, build a screen, integrate an API, fix a bug, refactor, change config. Also covers follow-ups such as "continue the work", "run again", "apply the review", "open the PR", "finish the rest", "revise/improve the previous work" (Korean: "구현해줘", "만들어줘", "고쳐줘", "이어서", "리뷰 반영", "PR 올려줘"). Answer simple questions unrelated to code changes directly.
 ---
 
-# 보글보글 개발 워크플로우
+# Bogeulbogeul development workflow
 
-**실행 모드:** 서브 에이전트 파이프라인 (생성 → 검증). 구현과 리뷰를 다른 에이전트가 맡아 리뷰가 독립적이도록 하고, 에이전트 간 상태는 GitHub(이슈·PR·리뷰 스레드)와 git 브랜치로 공유한다 — 별도 중간 파일이 필요 없다.
+## Language
 
-| 에이전트                  | 정의                              | 맡는 단계             |
-| ------------------------- | --------------------------------- | --------------------- |
-| fe-developer              | `.claude/agents/fe-developer.md`  | 3 구현, 7 리뷰 반영   |
-| code-reviewer             | `.claude/agents/code-reviewer.md` | 6 코드리뷰            |
-| 오케스트레이터(메인 세션) | 이 스킬                           | 0~2, 4~5, 사용자 확인 |
+- Talk to the user in **Korean**.
+- Everything that goes to GitHub or git is **Korean**: issue and PR titles/bodies, review comments, replies, PR comments, commit messages. The Korean templates in the skills below are the required output formats.
+- Instructions to sub-agents may be in English, but restate this language rule in every agent prompt.
 
-에이전트 호출은 항상 `Agent` 도구에 `subagent_type: "general-purpose"`, `model: "opus"`를 주고, 프롬프트 첫 줄에 "`.claude/agents/<이름>.md`를 읽고 그 역할로 작업하라"를 넣는다. 변경이 작을 때(파일 1~2개, 커밋 1~3개)는 메인 세션이 같은 스킬을 따라 직접 해도 된다.
+## Execution mode
 
-## Phase 0: 컨텍스트 확인
+**Sub-agent pipeline (generate → verify).** Different agents implement and review so the review stays independent. State is shared through GitHub (issues, PRs, review threads) and the git branch, so no intermediate files are needed.
+
+| Agent                       | Definition                        | Phases                         |
+| --------------------------- | --------------------------------- | ------------------------------ |
+| fe-developer                | `.claude/agents/fe-developer.md`  | 3 implement, 7 review response |
+| code-reviewer               | `.claude/agents/code-reviewer.md` | 6 code review                  |
+| Orchestrator (main session) | this skill                        | 0–2, 4–5, user confirmations   |
+
+Always call agents with the `Agent` tool using `subagent_type: "general-purpose"` and `model: "opus"`, and start the prompt with "Read `.claude/agents/<name>.md` and work in that role." For small changes (1–2 files, 1–3 commits) the main session may do the work itself, following the same skills.
+
+## Phase 0: Context check
 
 ```bash
 git status --short && git branch --show-current
 gh pr status
 ```
 
-요청과 현재 상태로 시작 지점을 정한다.
+Pick the starting point from the request and current state:
 
-| 상황                                         | 시작                    |
-| -------------------------------------------- | ----------------------- |
-| 새 작업 요청                                 | Phase 1                 |
-| 작업 브랜치에 커밋이 있고 PR 없음 ("이어서") | Phase 3 (재호출) 또는 4 |
-| PR이 있고 "리뷰해줘"                         | Phase 6                 |
-| PR이 있고 미해결 리뷰 스레드, "반영해줘"     | Phase 7                 |
-| 이전 결과의 일부만 수정 요청                 | 해당 Phase만 재실행     |
+| Situation                                            | Start at                 |
+| ---------------------------------------------------- | ------------------------ |
+| New work request                                     | Phase 1                  |
+| Work branch has commits, no PR ("continue")          | Phase 3 (re-invoke) or 4 |
+| PR exists, "review it"                               | Phase 6                  |
+| PR has unresolved review threads, "apply the review" | Phase 7                  |
+| Partial change to previous result                    | Re-run only that phase   |
 
-작업 트리에 커밋 안 된 변경이 있으면 무엇인지 사용자에게 먼저 묻는다 — 남의 작업을 덮지 않기 위해서다.
+If the working tree has uncommitted changes, ask the user what they are before doing anything — so you never overwrite someone else's work.
 
-## Phase 1: 이슈 (작업 전 필수)
+## Phase 1: Issue (required before any work)
 
-`github-issue` 스킬. 관련 열린 이슈가 있으면 재사용하고, 없으면 템플릿대로 만든다. 이슈 없이 코드를 바꾸지 않는다.
+Use the `github-issue` skill. Reuse a related open issue if one exists; otherwise create one from the template. Never change code without an issue.
 
-## Phase 2: 브랜치
+## Phase 2: Branch
 
-`git-commit` 스킬의 브랜치 규칙. `develop`을 최신으로 받은 뒤 분기한다:
+Follow the branch rules in the `git-commit` skill. Update `develop`, then branch:
 
 ```bash
 git checkout develop && git pull origin develop
-git checkout -b feature/<이슈번호 또는 FN-ID>-<영어-설명>
+git checkout -b feature/<issue-number or FN-ID>-<english-description>
 ```
 
-## Phase 3: 구현 (fe-developer)
+## Phase 3: Implement (fe-developer)
 
-입력: 이슈 번호·본문, 브랜치 이름, 관련 명세 정보. 에이전트는 작은 단위 커밋들과 결과 보고를 반환한다.
+Input: issue number and body, branch name, related spec info. The agent returns small commits and a result report.
 
-반환에 "구현 방향 선택지"가 있으면 사용자에게 묻고 재호출한다. "후속 이슈 제안"은 Phase 5 보고 때 함께 전달한다.
+If the report lists "implementation options", ask the user and re-invoke. Pass "follow-up issue suggestions" to the user in the Phase 5 report.
 
-## Phase 4: 검사
+## Phase 4: Checks
 
-오케스트레이터가 직접 확인한다 (에이전트 보고를 그대로 믿지 않는다):
+The orchestrator verifies directly (do not trust the agent's report alone):
 
 ```bash
 npm run lint && npm run lint:fsd && npm run typecheck && npx prettier --check .
 git log --oneline origin/develop..HEAD
 ```
 
-커밋이 너무 크거나(여러 관심사가 한 커밋) 형식이 틀리면 fe-developer를 재호출해 정리한다.
+If a commit is too big (several concerns in one commit) or badly formatted, re-invoke fe-developer to clean it up.
 
 ## Phase 5: PR
 
-`github-pr` 스킬. push와 PR 생성은 팀원에게 보이는 일이므로, 생성 전에 사용자에게 커밋 목록과 PR 제목을 보여주고 진행한다 (사용자가 이미 "PR까지 올려줘"라고 했으면 바로 진행). 생성 후 `gh pr checks <번호> --watch`로 CI를 확인한다.
+Use the `github-pr` skill. Pushing and opening a PR is visible to teammates, so show the user the commit list and PR title before creating it (proceed directly if the user already said "open the PR too"). After creation, check CI with `gh pr checks <number> --watch`.
 
-## Phase 6: 코드리뷰 (code-reviewer, 요청 시)
+## Phase 6: Code review (code-reviewer, on request)
 
-사용자가 리뷰를 원하거나 팀원 PR 리뷰를 요청했을 때 실행한다. 입력: PR 번호. 반환된 `[필수]` 목록을 사용자에게 보고한다.
+Run when the user wants a review or asks to review a teammate's PR. Input: PR number. Report the returned `[필수]` list to the user.
 
-## Phase 7: 리뷰 반영 (fe-developer, 반영 모드)
+## Phase 7: Review response (fe-developer, response mode)
 
-1. 오케스트레이터가 `threads.mjs list`로 미해결 스레드를 모아 반영/미반영/답변으로 분류안을 만든다.
-2. `[필수]`를 미반영하려 하거나 설계가 바뀌는 항목이 있으면 사용자에게 분류안을 확인받는다.
-3. fe-developer에 PR 번호와 확정된 분류를 넘긴다. 에이전트가 커밋 → push → 해시 답글 + resolve(반영) / 이유 답글(미반영)까지 마친다.
-4. 결과 표를 사용자에게 보고하고 리뷰어에게 재리뷰를 요청한다.
+1. The orchestrator collects unresolved threads with `threads.mjs list` and drafts a classification: apply / decline / answer.
+2. If a `[필수]` item would be declined or a design direction changes, confirm the classification with the user.
+3. Pass the PR number and confirmed classification to fe-developer. The agent commits → pushes → replies with hash + resolves (applied) / replies with reason (declined).
+4. Report the result table to the user and re-request review from the reviewer.
 
-## 에러 핸들링
+## Error handling
 
-| 상황                        | 대응                                                                |
-| --------------------------- | ------------------------------------------------------------------- |
-| 에이전트 실패               | 1회 재호출. 재실패 시 그 단계 결과 없이 멈추고 사용자에게 원인 보고 |
-| 검사 실패                   | fe-developer 재호출로 수정. 2회 실패 시 사용자에게 보고             |
-| 스크립트가 형식 오류로 거부 | 메시지대로 고쳐 재실행 (`--no-verify`, 검사 우회 금지)              |
-| CI 실패                     | 로그 확인(`gh run view --log-failed`) 후 수정 커밋                  |
-| gh 인증 오류                | 사용자에게 `! gh auth login` 실행 요청                              |
+| Situation                 | Response                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| Agent fails               | Re-invoke once. If it fails again, stop that phase and report the cause to the user |
+| Checks fail               | Re-invoke fe-developer to fix. After 2 failures, report to the user                 |
+| Script rejects for format | Fix per the message and re-run (never `--no-verify` or bypass checks)               |
+| CI fails                  | Read logs (`gh run view --log-failed`) and commit a fix                             |
+| gh auth error             | Ask the user to run `! gh auth login`                                               |
 
-머지는 절대 하지 않는다 — 사람 리뷰 승인 후 사람이 Squash merge 한다.
+Never merge — a human merges (Squash merge) after review approval.
 
-## 테스트 시나리오
+## Test scenarios
 
-**정상 흐름** — "axios 토큰 재발급 인터셉터 구현해줘"
+**Happy path** — "axios 토큰 재발급 인터셉터 구현해줘"
 
-1. Phase 0: develop, 변경 없음 → 새 작업
-2. Phase 1: `[feat] 토큰 재발급 인터셉터 구현` 이슈 #N 생성 (라벨 feat, 담당자 본인)
+1. Phase 0: on develop, clean → new work
+2. Phase 1: create issue #N `[feat] 토큰 재발급 인터셉터 구현` (label feat, assignee self)
 3. Phase 2: `feature/N-token-refresh`
-4. Phase 3: 커밋 예) `feat: 토큰 재발급 API 추가` → `feat: 401 응답 시 재발급 인터셉터 추가` → `feat: 재발급 실패 시 로그아웃 처리`
-5. Phase 4: 검사 통과 / Phase 5: `[feat] 토큰 재발급 인터셉터 구현` PR, closes #N, 리뷰어·라벨 자동
+4. Phase 3: commits e.g. `feat: 토큰 재발급 API 추가` → `feat: 401 응답 시 재발급 인터셉터 추가` → `feat: 재발급 실패 시 로그아웃 처리`
+5. Phase 4: checks pass / Phase 5: PR `[feat] 토큰 재발급 인터셉터 구현`, closes #N, reviewer and label set automatically
 
-**에러 흐름** — 리뷰 반영 중 `[필수]` 하나가 API명세서와 충돌
+**Error path** — while responding to a review, one `[필수]` conflicts with the API spec
 
-1. Phase 7 분류 단계에서 해당 항목을 "미반영 후보"로 표시하고 사용자에게 확인
-2. 사용자 동의 → `declined`로 이유(명세서 링크) 답글, resolve 하지 않음
-3. 나머지는 반영 → 해시 답글 + resolve → 결과 표 보고
+1. In Phase 7 classification, mark it "decline candidate" and confirm with the user
+2. User agrees → `declined` reply with the reason (spec link), not resolved
+3. Apply the rest → hash replies + resolve → report result table
