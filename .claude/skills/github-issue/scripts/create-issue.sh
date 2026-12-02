@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# 이슈 생성: 제목 형식·담당자·라벨을 강제한다.
-# 사용법: create-issue.sh <type> "<제목>" <본문파일> [추가라벨...]
-#   예: create-issue.sh feat "axios 설정" /tmp/issue.md
+# Create an issue, enforcing title format, assignee, and label.
+# Usage: create-issue.sh <type> "<title>" <body-file> [extra-labels...]
+#   e.g. create-issue.sh feat "axios 설정" /tmp/issue.md
 set -euo pipefail
 
 TYPES="feat fix design refactor test docs chore"
 type="${1:-}"; title="${2:-}"; body_file="${3:-}"
-shift 3 2>/dev/null || { echo "사용법: $0 <type> \"<제목>\" <본문파일> [추가라벨...]" >&2; exit 2; }
+shift 3 2>/dev/null || { echo "Usage: $0 <type> \"<title>\" <body-file> [extra-labels...]" >&2; exit 2; }
 
-[[ " $TYPES " == *" $type "* ]] || { echo "✖ 타입은 다음 중 하나: $TYPES" >&2; exit 2; }
-[[ -n "$title" ]] || { echo "✖ 제목이 비어 있습니다" >&2; exit 2; }
-[[ -s "$body_file" ]] || { echo "✖ 본문 파일이 없거나 비어 있습니다: $body_file" >&2; exit 2; }
-grep -q '## 📌 개요' "$body_file" || { echo "✖ 본문이 이슈 템플릿 형식이 아닙니다 ('## 📌 개요' 섹션 없음)" >&2; exit 2; }
+[[ " $TYPES " == *" $type "* ]] || { echo "✖ type must be one of: $TYPES" >&2; exit 2; }
+[[ -n "$title" ]] || { echo "✖ title is empty" >&2; exit 2; }
+[[ -s "$body_file" ]] || { echo "✖ body file missing or empty: $body_file" >&2; exit 2; }
+grep -q '## 📌 개요' "$body_file" || { echo "✖ body does not follow the issue template (no '## 📌 개요' section)" >&2; exit 2; }
 
-# 제목에 이미 [타입]이 붙어 있으면 떼고 다시 붙인다
+# Strip an existing [type] prefix before adding ours
 title="$(echo "$title" | sed -E 's/^\[[a-z]+\] *//')"
 
 args=(--title "[$type] $title" --body-file "$body_file" --assignee @me --label "$type")
