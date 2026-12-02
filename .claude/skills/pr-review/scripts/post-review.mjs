@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 코드리뷰 등록: 인라인 코멘트 머리말과 요약 템플릿을 검사한 뒤 한 번에 리뷰로 올린다.
-// 사용법: node post-review.mjs <PR번호> <review.json>
-// review.json: { "event": "COMMENT" | "REQUEST_CHANGES" | "APPROVE", "body": "요약", "comments": [{ "path", "line", "body", "start_line"? }] }
+// Post a code review: validate inline comment prefixes and the summary template, then submit as one review.
+// Usage: node post-review.mjs <pr-number> <review.json>
+// review.json: { "event": "COMMENT" | "REQUEST_CHANGES" | "APPROVE", "body": "summary", "comments": [{ "path", "line", "body", "start_line"? }] }
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const [prNumber, reviewFile] = process.argv.slice(2);
 if (!prNumber || !reviewFile) {
-  console.error('사용법: node post-review.mjs <PR번호> <review.json>');
+  console.error('Usage: node post-review.mjs <pr-number> <review.json>');
   process.exit(2);
 }
 
@@ -30,20 +30,20 @@ const SUMMARY_SECTIONS = [
 ];
 
 if (!['COMMENT', 'REQUEST_CHANGES', 'APPROVE'].includes(review.event))
-  fail('event는 COMMENT / REQUEST_CHANGES / APPROVE 중 하나');
+  fail('event must be one of COMMENT / REQUEST_CHANGES / APPROVE');
 for (const s of SUMMARY_SECTIONS)
-  if (!review.body?.includes(s)) fail(`리뷰 요약 템플릿 섹션이 빠졌습니다: ${s}`);
+  if (!review.body?.includes(s)) fail(`review summary template section missing: ${s}`);
 
 const comments = review.comments ?? [];
 comments.forEach((c, i) => {
-  if (!c.path || !Number.isInteger(c.line)) fail(`comments[${i}]에 path와 line(정수)이 필요합니다`);
+  if (!c.path || !Number.isInteger(c.line)) fail(`comments[${i}] needs path and an integer line`);
   if (!PREFIX.test(c.body ?? ''))
-    fail(`comments[${i}] 본문은 [필수]/[제안]/[질문]/[칭찬] 머리말로 시작해야 합니다`);
+    fail(`comments[${i}] body must start with a [필수]/[제안]/[질문]/[칭찬] prefix`);
 });
 
 const hasRequired = comments.some((c) => c.body.startsWith('[필수]'));
 if (review.event === 'APPROVE' && hasRequired)
-  fail('[필수] 코멘트가 있으면 APPROVE 할 수 없습니다 (REQUEST_CHANGES 사용)');
+  fail('cannot APPROVE with [필수] comments (use REQUEST_CHANGES)');
 
 const repo = gh('repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner');
 const me = gh('api', 'user', '--jq', '.login');
@@ -51,8 +51,8 @@ const author = gh('pr', 'view', prNumber, '--json', 'author', '--jq', '.author.l
 
 let event = review.event;
 if (author === me && event !== 'COMMENT') {
-  // GitHub는 자기 PR에 승인·변경 요청을 막는다 → 코멘트로 등록
-  console.warn(`! 본인 PR이라 ${event} 대신 COMMENT로 등록합니다`);
+  // GitHub blocks approve/request-changes on your own PR → post as a comment
+  console.warn(`! Own PR: posting as COMMENT instead of ${event}`);
   event = 'COMMENT';
 }
 
