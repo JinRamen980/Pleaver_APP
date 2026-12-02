@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 리뷰 스레드 조회·답글·resolve.
-// 사용법:
-//   node threads.mjs list <PR번호>                         미해결 스레드 목록 (JSON)
-//   node threads.mjs applied <PR번호> <threadId> <커밋해시> <요약파일>
-//        → 커밋이 PR 브랜치에 push됐는지 확인 → "✅ 반영했습니다" 답글 → resolve
-//   node threads.mjs declined <PR번호> <threadId> <이유파일>
-//        → "💬 반영하지 않았습니다" 답글 (resolve 하지 않음 — 리뷰어가 판단)
-//   node threads.mjs answer <PR번호> <threadId> <답변파일>
-//        → [질문]에 대한 답글 (resolve 하지 않음)
+// List, reply to, and resolve review threads.
+// GitHub-facing reply text stays Korean (team language).
+// Usage:
+//   node threads.mjs list <pr-number>                              unresolved threads (JSON)
+//   node threads.mjs applied <pr-number> <threadId> <commit-hash> <summary-file>
+//        → verify the commit is pushed to the PR branch → "✅ 반영했습니다" reply → resolve
+//   node threads.mjs declined <pr-number> <threadId> <reason-file>
+//        → "💬 반영하지 않았습니다" reply (not resolved — the reviewer decides)
+//   node threads.mjs answer <pr-number> <threadId> <answer-file>
+//        → reply to a [질문] (not resolved)
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
@@ -18,7 +19,7 @@ const fail = (msg) => {
   console.error(`✖ ${msg}`);
   process.exit(2);
 };
-if (!cmd || !pr) fail('사용법: node threads.mjs <list|applied|declined|answer> <PR번호> ...');
+if (!cmd || !pr) fail('Usage: node threads.mjs <list|applied|declined|answer> <pr-number> ...');
 
 const [owner, name] = gh('repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner').split(
   '/',
@@ -43,7 +44,7 @@ function fetchThreads() {
 function findThread(threadId) {
   const { headRefName, reviewThreads } = fetchThreads();
   const thread = reviewThreads.nodes.find((t) => t.id === threadId);
-  if (!thread) fail(`스레드를 찾을 수 없습니다: ${threadId}`);
+  if (!thread) fail(`thread not found: ${threadId}`);
   return { headRefName, thread };
 }
 
@@ -69,7 +70,7 @@ function resolve(threadId) {
 
 const readText = (file) => {
   const text = readFileSync(file, 'utf8').trim();
-  if (!text) fail(`내용이 비어 있습니다: ${file}`);
+  if (!text) fail(`file is empty: ${file}`);
   return text;
 };
 
@@ -94,7 +95,7 @@ switch (cmd) {
   case 'applied': {
     const [threadId, sha, summaryFile] = rest;
     if (!threadId || !sha || !summaryFile)
-      fail('applied <PR번호> <threadId> <커밋해시> <요약파일>');
+      fail('applied <pr-number> <threadId> <commit-hash> <summary-file>');
     const { headRefName, thread } = findThread(threadId);
     run('git', ['fetch', '-q', 'origin', headRefName]);
     let fullSha;
@@ -102,7 +103,7 @@ switch (cmd) {
       fullSha = run('git', ['rev-parse', '--verify', `${sha}^{commit}`]);
       run('git', ['merge-base', '--is-ancestor', fullSha, `origin/${headRefName}`]);
     } catch {
-      fail(`커밋 ${sha}가 origin/${headRefName}에 없습니다. 먼저 push 하세요`);
+      fail(`commit ${sha} is not on origin/${headRefName}; push it first`);
     }
     const short = fullSha.slice(0, 7);
     const body = `✅ 반영했습니다. → ${short}\n\n${readText(summaryFile)}`;
@@ -113,18 +114,18 @@ switch (cmd) {
   }
   case 'declined': {
     const [threadId, reasonFile] = rest;
-    if (!threadId || !reasonFile) fail('declined <PR번호> <threadId> <이유파일>');
+    if (!threadId || !reasonFile) fail('declined <pr-number> <threadId> <reason-file>');
     const { thread } = findThread(threadId);
     console.log(reply(thread, `💬 반영하지 않았습니다.\n\n**이유**: ${readText(reasonFile)}`));
     break;
   }
   case 'answer': {
     const [threadId, answerFile] = rest;
-    if (!threadId || !answerFile) fail('answer <PR번호> <threadId> <답변파일>');
+    if (!threadId || !answerFile) fail('answer <pr-number> <threadId> <answer-file>');
     const { thread } = findThread(threadId);
     console.log(reply(thread, `💡 답변드립니다.\n\n${readText(answerFile)}`));
     break;
   }
   default:
-    fail(`알 수 없는 명령: ${cmd}`);
+    fail(`unknown command: ${cmd}`);
 }
