@@ -1,52 +1,56 @@
 ---
 name: review-response
-description: 받은 PR 리뷰 코멘트를 처리한다 — 반영할 것은 고쳐서 커밋·push 후 커밋 해시를 적은 답글을 달고 resolve, 반영하지 않을 것은 이유를 답글로 남긴다. "리뷰 반영해줘", "코멘트 반영", "리뷰 답글 달아줘", "피드백 처리", "#12 리뷰 확인해줘", "리뷰 남은 거 처리" 등 받은 리뷰에 대응할 때 반드시 이 스킬을 사용할 것. 리뷰를 직접 작성하는 일은 pr-review 스킬.
+description: Handle received PR review comments — for items you apply, fix, commit, push, then reply with the commit hash and resolve the thread; for items you decline, reply with the reason. ALWAYS use this skill for "apply the review", "address the comments", "reply to the review", "handle the feedback", "check reviews on #12", "finish remaining review items" (Korean: "리뷰 반영해줘", "코멘트 반영", "리뷰 답글 달아줘"). Writing a review yourself is the pr-review skill.
 ---
 
-# 리뷰 반영
+# Review response
 
-## 원칙
+## Language
 
-- **반영했으면 해시를 남기고 resolve** — 리뷰어가 답글의 커밋만 열어 보면 확인이 끝나도록.
-- **반영하지 않으면 이유를 남기고 resolve하지 않는다** — 받아들일지는 리뷰어가 판단한다. 말없이 넘어가거나 혼자 resolve하지 않는다.
-- 코멘트 하나 = 커밋 하나가 기본이다. 같은 수정으로 여러 코멘트가 해결되면 한 커밋에 묶고 각 스레드에 같은 해시를 단다.
+All replies and PR comments are written in **Korean**. The scripts add the fixed Korean headers (`✅ 반영했습니다.`, `💬 반영하지 않았습니다.`, `💡 답변드립니다.`); the summary/reason/answer files you pass in must also be Korean. Commit messages follow the `git-commit` skill (Korean).
 
-## 절차
+## Principles
 
-1. 미해결 스레드를 모은다:
+- **Applied → reply with the hash and resolve**, so the reviewer only needs to open that commit to verify.
+- **Declined → reply with the reason and do NOT resolve**; the reviewer decides whether to accept. Never skip silently or resolve on your own.
+- One comment = one commit by default. If one fix addresses several comments, use one commit and reply with the same hash on each thread.
+
+## Procedure
+
+1. Collect unresolved threads:
    ```bash
-   gh pr checkout <PR번호>
-   node .claude/skills/review-response/scripts/threads.mjs list <PR번호>
+   gh pr checkout <pr-number>
+   node .claude/skills/review-response/scripts/threads.mjs list <pr-number>
    ```
-   PR 일반 코멘트(스레드가 아닌 것)도 확인한다: `gh pr view <번호> --comments`
-2. 스레드마다 분류한다. 머리말이 기준이지만 내용이 우선이다.
-   | 머리말   | 기본 대응                                                                  |
-   | -------- | -------------------------------------------------------------------------- |
-   | `[필수]` | 반영. 반영할 수 없는 사정이 있으면 사용자에게 먼저 확인한 뒤 이유를 답한다 |
-   | `[제안]` | 타당하면 반영, 아니면 이유와 함께 미반영                                   |
-   | `[질문]` | 답변. 질문이 결함을 드러내면 반영까지                                      |
-   | `[칭찬]` | 답할 필요 없음                                                             |
-3. 반영·미반영 판단이 애매하거나 설계 방향이 바뀌는 코멘트는 진행 전에 사용자에게 분류 결과를 보여주고 확인받는다.
-4. 반영할 것을 하나씩 고치고 `git-commit` 스킬 규칙대로 커밋한다. 메시지는 수정 내용을 쓴다 (`fix: 토큰 저장 위치 SecureStore로 변경` — "리뷰 반영" 같은 메시지는 쓰지 않는다).
-5. 검사 후 push 한다: `npm run lint && npm run lint:fsd && npm run typecheck && git push`
-6. 스레드별로 답글을 단다 (아래 템플릿). 내용은 임시 파일에 쓰고 스크립트에 넘긴다.
-7. 끝나면 사용자에게 스레드별 결과(반영/미반영/답변)와 커밋 해시를 표로 보고하고, 리뷰어에게 재리뷰를 요청한다: `gh pr edit <번호> --add-reviewer <리뷰어>`
+   Also check general PR comments (not threads): `gh pr view <number> --comments`
+2. Classify each thread. The prefix is the default; content wins.
+   | Prefix   | Default response                                                                       |
+   | -------- | -------------------------------------------------------------------------------------- |
+   | `[필수]` | Apply. If it can't be applied, confirm with the user first, then reply with the reason |
+   | `[제안]` | Apply if sound; otherwise decline with a reason                                        |
+   | `[질문]` | Answer. If the question reveals a defect, apply a fix too                              |
+   | `[칭찬]` | No reply needed                                                                        |
+3. If a classification is unclear or changes the design direction, show the user the classification and confirm before proceeding.
+4. Fix applied items one at a time and commit per the `git-commit` skill. The message describes the fix (`fix: 토큰 저장 위치 SecureStore로 변경`) — never generic messages like "리뷰 반영".
+5. Run checks, then push: `npm run lint && npm run lint:fsd && npm run typecheck && git push`
+6. Reply per thread using the templates below. Write the content to a temp file and pass it to the script.
+7. Report to the user in Korean: a table of each thread's result (applied/declined/answered) with commit hashes. Then re-request review: `gh pr edit <number> --add-reviewer <reviewer>`
 
-## 답글 템플릿과 명령
+## Reply templates and commands
 
-**반영** — 스크립트가 커밋이 PR 브랜치에 push됐는지 확인하고, 답글을 달고, resolve 한다.
+**Applied** — the script verifies the commit is pushed to the PR branch, posts the reply, and resolves the thread.
 
 ```markdown
-✅ 반영했습니다. → a1b2c3d ← 스크립트가 자동으로 붙임
+✅ 반영했습니다. → a1b2c3d ← added by the script
 
-- 무엇을 어떻게 바꿨는지 한두 줄 ← 요약 파일 내용
+- 무엇을 어떻게 바꿨는지 한두 줄 ← contents of your summary file
 ```
 
 ```bash
-node .claude/skills/review-response/scripts/threads.mjs applied <PR번호> <threadId> <커밋해시> <요약파일>
+node .claude/skills/review-response/scripts/threads.mjs applied <pr-number> <threadId> <commit-hash> <summary-file>
 ```
 
-**미반영** — resolve 하지 않는다.
+**Declined** — not resolved.
 
 ```markdown
 💬 반영하지 않았습니다.
@@ -55,21 +59,21 @@ node .claude/skills/review-response/scripts/threads.mjs applied <PR번호> <thre
 ```
 
 ```bash
-node .claude/skills/review-response/scripts/threads.mjs declined <PR번호> <threadId> <이유파일>
+node .claude/skills/review-response/scripts/threads.mjs declined <pr-number> <threadId> <reason-file>
 ```
 
-범위 밖이라 나중에 할 일이면 `github-issue` 스킬로 이슈를 만들고 이유에 `#번호`를 적는다.
+If it's out of scope and should be done later, create an issue with the `github-issue` skill and include `#number` in the reason.
 
-**질문 답변** — resolve 하지 않는다 (질문자가 확인 후 닫음).
+**Answer to a question** — not resolved (the asker closes it after confirming).
 
 ```bash
-node .claude/skills/review-response/scripts/threads.mjs answer <PR번호> <threadId> <답변파일>
+node .claude/skills/review-response/scripts/threads.mjs answer <pr-number> <threadId> <answer-file>
 ```
 
-**PR 일반 코멘트에 답할 때**는 인용 후 같은 형식으로:
+**Replying to a general PR comment** — quote it, then use the same format:
 
 ```bash
-gh pr comment <번호> --body "> 원래 코멘트 요약
+gh pr comment <number> --body "> 원래 코멘트 요약
 
 ✅ 반영했습니다. → a1b2c3d
 - 변경 내용"
