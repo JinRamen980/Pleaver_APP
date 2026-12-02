@@ -1,41 +1,45 @@
 ---
 name: pr-review
-description: PR 코드리뷰를 수행하고 템플릿에 맞춰 GitHub에 등록한다 — 인라인 코멘트는 [필수]/[제안]/[질문]/[칭찬] 머리말, 리뷰 요약은 정해진 섹션 형식. "PR 리뷰해줘", "코드리뷰", "#12 봐줘", "리뷰 코멘트 달아줘", PR에 일반 코멘트를 남길 때 반드시 이 스킬을 사용할 것. 다시 리뷰(재리뷰), 반영 확인 리뷰에도 사용. 받은 리뷰에 답하거나 반영하는 일은 review-response 스킬.
+description: Perform a PR code review and post it to GitHub in the team format — inline comments prefixed [필수]/[제안]/[질문]/[칭찬], summary in fixed sections. ALWAYS use this skill for "review this PR", "code review", "look at #12", "leave review comments", or leaving a general PR comment (Korean: "PR 리뷰해줘", "코드리뷰", "리뷰 코멘트 달아줘"). Also use for re-reviews and checking applied feedback. Responding to or applying received reviews is the review-response skill.
 ---
 
-# 코드리뷰
+# Code review
 
-## 무엇을 보나 (우선순위 순)
+## Language
 
-1. **동작 오류** — 로직 버그, 예외 처리 누락, 경쟁 상태, 메모리 누수(구독·소켓 해제 누락)
-2. **보안·데이터** — 토큰을 SecureStore 밖에 저장, 비밀 키가 앱에 들어감, 서버 `message`를 그대로 노출
-3. **컨벤션** — `code-convention` 스킬 기준: FSD 레이어·Public API, 네이밍, 상태 관리 원칙(서버 데이터를 Zustand에 복사 등), i18n 하드코딩, 디자인 토큰 대신 임의값
-4. **경계면 정합성** — API 응답 타입과 사용하는 훅·컴포넌트의 필드가 맞는지, 쿼리 키 무효화 대상이 맞는지
-5. **가독성** — 200줄 넘는 컴포넌트, 이름이 의도를 설명하지 못하는 경우
+All review comments, summaries, and PR comments are written in **Korean**, using the Korean templates below. The prefixes `[필수]` `[제안]` `[질문]` `[칭찬]` are fixed.
 
-ESLint·Prettier가 잡는 것(import 순서, 포맷)은 코멘트하지 않는다 — CI가 처리한다.
+## What to look for (in priority order)
 
-## 절차
+1. **Bugs** — logic errors, missing error handling, race conditions, leaks (unsubscribed listeners/sockets)
+2. **Security/data** — tokens stored outside SecureStore, secret keys in the app, raw server `message` shown to users
+3. **Conventions** — per the `code-convention` skill: FSD layers and public APIs, naming, state rules (server data copied into Zustand, etc.), hard-coded strings instead of i18n, arbitrary values instead of design tokens
+4. **Boundary consistency** — API response types vs. the fields hooks/components actually use; correct query keys invalidated
+5. **Readability** — components over ~200 lines, names that don't explain intent
 
-1. PR 정보와 diff를 읽는다:
+Don't comment on what ESLint/Prettier catch (import order, formatting) — CI handles it.
+
+## Procedure
+
+1. Read the PR and diff:
    ```bash
-   gh pr view <번호> --json title,body,author,headRefName,files,commits
-   gh pr diff <번호>
+   gh pr view <number> --json title,body,author,headRefName,files,commits
+   gh pr diff <number>
    ```
-2. 연결된 이슈(`closes #n`)의 작업 내용과 PR 변경이 맞는지 확인한다.
-3. 필요하면 브랜치 코드를 직접 읽는다 (diff만으로 맥락이 부족할 때): `gh pr checkout <번호>` 후 파일 읽기. 끝나면 원래 브랜치로 돌아온다.
-4. 코멘트를 작성해 `review.json`(임시 파일)에 모으고 스크립트로 한 번에 등록한다.
+2. Check the change matches the linked issue's (`closes #n`) task list.
+3. Read the branch code when the diff lacks context: `gh pr checkout <number>`, read files, then return to your original branch.
+4. Collect comments into a temp `review.json` and post them in one go with the script.
 
-## 인라인 코멘트 템플릿
+## Inline comment template
 
-머리말로 시작한다. 받는 사람이 반영 여부를 바로 판단할 수 있게 하기 위해서다.
+Start with a prefix so the author can decide immediately whether to apply it.
 
-| 머리말   | 의미                      |
+| Prefix   | Meaning                   |
 | -------- | ------------------------- |
-| `[필수]` | 고쳐야 머지 가능          |
-| `[제안]` | 더 나은 방법, 반영은 선택 |
-| `[질문]` | 이해가 안 돼서 묻는 것    |
-| `[칭찬]` | 좋았던 부분               |
+| `[필수]` | must fix before merge     |
+| `[제안]` | better approach, optional |
+| `[질문]` | asking to understand      |
+| `[칭찬]` | something done well       |
 
 ````markdown
 [필수] 한 줄 요약
@@ -49,10 +53,10 @@ ESLint·Prettier가 잡는 것(import 순서, 포맷)은 코멘트하지 않는�
 ```
 ````
 
-- 한 코멘트에 한 가지만. 같은 문제가 여러 곳이면 첫 위치에 달고 "같은 패턴: a.ts:10, b.ts:22"로 모은다.
-- `line`은 PR diff의 **변경 후 파일 기준 줄 번호**, diff에 포함된 줄이어야 한다. 여러 줄이면 `start_line`도 준다.
+- One point per comment. If the same issue repeats, comment at the first spot and list the rest ("같은 패턴: a.ts:10, b.ts:22").
+- `line` is the line number in the **new file** of the PR diff and must be part of the diff. For multiple lines, also set `start_line`.
 
-## 리뷰 요약 템플릿 (리뷰 본문)
+## Review summary template (review body)
 
 ```markdown
 ## 📝 리뷰 요약
@@ -76,7 +80,7 @@ ESLint·Prettier가 잡는 것(import 순서, 포맷)은 코멘트하지 않는�
 - 구체적으로 한 가지 이상
 ```
 
-## 등록
+## Posting
 
 ```json
 {
@@ -87,21 +91,21 @@ ESLint·Prettier가 잡는 것(import 순서, 포맷)은 코멘트하지 않는�
 ```
 
 ```bash
-node .claude/skills/pr-review/scripts/post-review.mjs <PR번호> <review.json>
+node .claude/skills/pr-review/scripts/post-review.mjs <pr-number> <review.json>
 ```
 
-- event: `[필수]`가 있으면 `REQUEST_CHANGES`, 없으면 `APPROVE` 또는 `COMMENT`. 승인·변경 요청은 사용자의 계정으로 남는 공식 결정이므로, 사용자가 리뷰를 요청한 게 아니라 "확인만" 요청했다면 `COMMENT`를 쓴다.
-- 본인 PR이면 GitHub가 승인·변경 요청을 막으므로 스크립트가 `COMMENT`로 바꿔 등록한다.
-- 스크립트가 머리말·요약 섹션을 검사하고 리뷰 URL을 출력한다.
+- event: `REQUEST_CHANGES` if there is any `[필수]`, otherwise `APPROVE` or `COMMENT`. Approve/request-changes is an official decision under the user's account, so if the user only asked you to "take a look", use `COMMENT`.
+- GitHub blocks approving/requesting changes on your own PR; the script downgrades to `COMMENT` in that case.
+- The script validates prefixes and summary sections and prints the review URL.
 
-## PR 일반 코멘트 (리뷰가 아닌 대화)
+## General PR comments (conversation, not a review)
 
-PR 전체에 대한 질문·공유는 같은 머리말을 붙여 남긴다:
+Use the same prefixes for PR-wide questions or notes:
 
 ```bash
-gh pr comment <번호> --body "[질문] 이 화면은 비로그인 상태에서도 접근 가능한가요?"
+gh pr comment <number> --body "[질문] 이 화면은 비로그인 상태에서도 접근 가능한가요?"
 ```
 
-## 재리뷰
+## Re-review
 
-반영 커밋이 올라오면 답글의 커밋 해시를 열어(`git show <해시>`) 실제로 반영됐는지 확인한다. 반영이 맞으면 남은 `[필수]`가 없을 때 승인하고, 미반영 사유에 동의하지 않으면 해당 스레드에 답글로 이어서 논의한다.
+When fix commits arrive, open the hash in each reply (`git show <hash>`) and confirm the fix. If correct and no `[필수]` remain, approve. If you disagree with a decline reason, continue the discussion in that thread.
